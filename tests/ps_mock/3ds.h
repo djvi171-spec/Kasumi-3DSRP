@@ -45,3 +45,4 @@ static inline void swkbdSetValidation(SwkbdState *s,int mode,int flags,int digit
 static inline void swkbdSetPasswordMode(SwkbdState *s,int mode) {
     assert(mode == SWKBD_PASSWORD_HIDE_DELAY);
 }
+static inline unsigned osGetWifiStrength(void) { return 3; }

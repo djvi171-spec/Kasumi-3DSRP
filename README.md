@@ -1,8 +1,12 @@
 # Kasumi-3DSRP
 
-[Download this experimental build](https://github.com/djvi171-spec/Kasumi-3DSRP/releases/tag/v1.3.0-rp.1) · [Pair your console](playstation/README.md)
+[Download this experimental build](https://github.com/djvi171-spec/Kasumi-3DSRP/releases/tag/v1.3.1-rp.2) · [Pair your console](playstation/README.md)
 
+**Remote Play menu update** — Tap **Settings** or press **Y** to choose
+360p or 540p and 30 or 60 FPS. Changes apply on the next connection.
 The CIA replaces Kasumi. Live streaming is untested on hardware.
+
+![Remote Play ready and connection screens with example profiles](docs/assets/remote-play.png)
 
 > **Unofficial Kasumi + 3DSRP build for New 3DS.** See
 > [PlayStation setup and controls](playstation/README.md). Upstream release

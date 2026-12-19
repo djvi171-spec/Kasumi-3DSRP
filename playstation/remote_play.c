@@ -37,7 +37,7 @@ static void skin_printf(const char *format,...)
     ui_skin_write(text);
 }
 
-#define RP_SETTINGS_FILE RP_ROOT "settings.bin"
+#define RP_SETTINGS_FILE RP_ROOT "kasumi-settings.bin"
 
 typedef enum { UI_READY, UI_DISCOVERY, UI_CONNECTING, UI_STREAM, UI_STOPPING, UI_DONE, UI_FLUSHING } Phase;
 typedef enum { MENU_NONE, MENU_SETTINGS, MENU_HUD_HOLD, MENU_CONSOLES, MENU_HELP, MENU_SESSION, MENU_CONFIRM, MENU_CONSOLE_REMOVE_CONFIRM } LocalMenu;
@@ -455,17 +455,6 @@ static void menu_item(unsigned row,unsigned index,const char *label,unsigned sel
     ui_skin_item(row,index==selected);
     ui_skin_at(row,0); skin_printf("%c %.37s",index==selected ? '>' : ' ',label);
 }
-static bool settings_changed(void)
-{
-    return rp.settings_draft.bottom_view!=rp.app_settings.bottom_view ||
-        rp.settings_draft.onscreen_helpers!=rp.app_settings.onscreen_helpers ||
-        rp.settings_draft.touch_grid!=rp.app_settings.touch_grid ||
-        rp.settings_draft.hud_hold_buttons!=rp.app_settings.hud_hold_buttons ||
-        rp.settings_draft.push_options_on_menu!=rp.app_settings.push_options_on_menu ||
-        rp.settings_draft.sixaxis_invert_yaw!=rp.app_settings.sixaxis_invert_yaw ||
-        rp.settings_draft.sixaxis_invert_pitch!=rp.app_settings.sixaxis_invert_pitch ||
-        rp.settings_draft.sixaxis_invert_roll!=rp.app_settings.sixaxis_invert_roll;
-}
 static void open_settings(LocalMenu parent)
 {
     rp.settings_parent=parent; rp.settings_draft=rp.app_settings; rp.settings_row=0; rp.settings_notice[0]='\0';
@@ -610,6 +599,14 @@ static void update_local_menu(uint32_t pressed,const Input3dsSnapshot *snapshot)
     }
     if(rp.local_menu==MENU_SETTINGS) {
         unsigned count=SETTINGS_COUNT;
+        if(pressed==KEY_TOUCH) {
+            touchPosition touch;
+            hidTouchRead(&touch);
+            int row=ui_skin_setting(touch.px,touch.py);
+            if(row<0 || row>=SETTINGS_COUNT) return;
+            rp.settings_row=(unsigned)row;
+            pressed=KEY_A;
+        }
         if(pressed & (KEY_B|KEY_START)) {
             rp.local_menu=rp.settings_parent;
             rp.menu_row=0; return;
@@ -620,7 +617,9 @@ static void update_local_menu(uint32_t pressed,const Input3dsSnapshot *snapshot)
             rp.sixaxis_enabled=!rp.sixaxis_enabled;
             motion_3ds_poll(rp.sixaxis_enabled && rp.phase==UI_STREAM && rp_state(rp.client)==RP_CONNECTED);
         }
-        else if(pressed & (KEY_LEFT|KEY_RIGHT)) {
+        else if((pressed & (KEY_LEFT|KEY_RIGHT)) ||
+                ((pressed & KEY_A) && rp.settings_row!=SETTINGS_BACK &&
+                 !(rp.settings_row==APP_SETTING_BOTTOM_VIEW && rp.settings_draft.bottom_view==APP_BOTTOM_HOLD_HUD))) {
             if(app_settings_cycle(&rp.settings_draft,rp.settings_row,(pressed & KEY_LEFT) ? -1 : 1)) {
                 rp.settings_notice[0]='\0';
                 save_settings_change();
@@ -738,6 +737,14 @@ static void update_local_menu(uint32_t pressed,const Input3dsSnapshot *snapshot)
         return;
     }
     if(ready) {
+        if(pressed==KEY_TOUCH) {
+            touchPosition touch;
+            hidTouchRead(&touch);
+            int action=ui_skin_action(touch.px,touch.py);
+            if(action<0) return;
+            rp.ready_row=(unsigned)action;
+            pressed=KEY_A;
+        }
         if(pressed & KEY_B) request_app_exit(1);
         else if(pressed & KEY_START) open_confirmation(true,MENU_NONE);
         else if(pressed & KEY_Y) open_settings(MENU_NONE);
@@ -756,7 +763,7 @@ static void update_local_menu(uint32_t pressed,const Input3dsSnapshot *snapshot)
 }
 static bool draw_local_menu(void)
 {
-    static const char *const ready_items[]={"Connect","Settings","Consoles","Help","Back to Kasumi"};
+    static const char *const ready_items[]={"CONNECT","Settings","Consoles","Help","Back to Kasumi"};
     static const char *const session_items[SESSION_ITEM_COUNT]={"Resume","Settings","Help / Controls","Disconnect","Back to Kasumi"};
     if(rp.local_menu==MENU_HUD_HOLD) {
         ui_skin_at(0,0); skin_printf("Hold for HUD");
@@ -777,19 +784,30 @@ static bool draw_local_menu(void)
         return true;
     }
     if(rp.local_menu==MENU_SETTINGS) {
-        ui_skin_at(0,0); skin_printf("Settings%s",settings_changed() ? " *" : "");
+        const AppSettings *draft=&rp.settings_draft;
         char line[64];
-        snprintf(line,sizeof(line),"Touch grid: %s",rp.settings_draft.touch_grid ? "ON" : "OFF"); menu_item(3,APP_SETTING_TOUCH_GRID,line,rp.settings_row);
-        snprintf(line,sizeof(line),"Bottom view: %s",app_settings_bottom_view_label(&rp.settings_draft)); menu_item(5,APP_SETTING_BOTTOM_VIEW,line,rp.settings_row);
-        snprintf(line,sizeof(line),"Push Options on entering menu: %s",rp.settings_draft.push_options_on_menu ? "ON" : "OFF"); menu_item(7,APP_SETTING_PUSH_OPTIONS,line,rp.settings_row);
-        snprintf(line,sizeof(line),"Invert yaw: %s",rp.settings_draft.sixaxis_invert_yaw ? "ON" : "OFF"); menu_item(9,APP_SETTING_SIXAXIS_INVERT_YAW,line,rp.settings_row);
-        snprintf(line,sizeof(line),"Invert pitch: %s",rp.settings_draft.sixaxis_invert_pitch ? "ON" : "OFF"); menu_item(11,APP_SETTING_SIXAXIS_INVERT_PITCH,line,rp.settings_row);
-        snprintf(line,sizeof(line),"Invert roll: %s",rp.settings_draft.sixaxis_invert_roll ? "ON" : "OFF"); menu_item(13,APP_SETTING_SIXAXIS_INVERT_ROLL,line,rp.settings_row);
-        snprintf(line,sizeof(line),"Sixaxis: %s",rp.sixaxis_enabled ? "ON" : "OFF"); menu_item(15,SETTINGS_SIXAXIS,line,rp.settings_row);
-        menu_item(17,SETTINGS_BACK,"Back",rp.settings_row);
-        ui_skin_at(23,0); skin_printf("Hold for HUD opens button settings.");
-        ui_skin_at(25,0); skin_printf("Up/Down select; Left/Right edit");
-        ui_skin_at(27,0); skin_printf("A Open / toggle  B Back");
+        snprintf(line,sizeof(line),"Resolution: %s",app_settings_resolution_label(draft));
+        menu_item(3,APP_SETTING_RESOLUTION,line,rp.settings_row);
+        snprintf(line,sizeof(line),"Frame rate: %u FPS",draft->fps);
+        menu_item(5,APP_SETTING_FPS,line,rp.settings_row);
+        snprintf(line,sizeof(line),"Touch grid: %s",draft->touch_grid ? "ON" : "OFF");
+        menu_item(7,APP_SETTING_TOUCH_GRID,line,rp.settings_row);
+        snprintf(line,sizeof(line),"Bottom view: %s",app_settings_bottom_view_label(draft));
+        menu_item(9,APP_SETTING_BOTTOM_VIEW,line,rp.settings_row);
+        snprintf(line,sizeof(line),"Send Options on menu: %s",draft->push_options_on_menu ? "ON" : "OFF");
+        menu_item(11,APP_SETTING_PUSH_OPTIONS,line,rp.settings_row);
+        snprintf(line,sizeof(line),"Invert yaw: %s",draft->sixaxis_invert_yaw ? "ON" : "OFF");
+        menu_item(13,APP_SETTING_SIXAXIS_INVERT_YAW,line,rp.settings_row);
+        snprintf(line,sizeof(line),"Invert pitch: %s",draft->sixaxis_invert_pitch ? "ON" : "OFF");
+        menu_item(15,APP_SETTING_SIXAXIS_INVERT_PITCH,line,rp.settings_row);
+        snprintf(line,sizeof(line),"Invert roll: %s",draft->sixaxis_invert_roll ? "ON" : "OFF");
+        menu_item(17,APP_SETTING_SIXAXIS_INVERT_ROLL,line,rp.settings_row);
+        snprintf(line,sizeof(line),"Sixaxis: %s",rp.sixaxis_enabled ? "ON" : "OFF");
+        menu_item(19,SETTINGS_SIXAXIS,line,rp.settings_row);
+        menu_item(21,SETTINGS_BACK,"Back",rp.settings_row);
+        ui_skin_at(23,0);
+        skin_printf("%s",rp.settings_row==APP_SETTING_BOTTOM_VIEW ? "Hold for HUD opens button settings." :
+            "Video changes apply on next connect.");
         ui_skin_at(29,0); skin_printf("%.39s",rp.settings_notice);
         return true;
     }
@@ -871,17 +889,13 @@ static bool draw_local_menu(void)
         ui_skin_at(27,0); skin_printf("Up/Down select  A open  B Resume"); return true;
     }
     if(rp.phase==UI_READY || rp.phase==UI_DONE) {
-        ui_skin_at(0,0); skin_printf("3DSRP - %s",rp.phase==UI_DONE ? "Disconnected" : "Ready");
-        for(unsigned i=0;i<5;i++) menu_item(3+i*2,i,ready_items[i],rp.ready_row);
+        for(unsigned i=0;i<5;i++) {
+            const char *label=i==0 && !rp.consoles.count ? "SET UP CONSOLE" : ready_items[i];
+            menu_item(3+i*2,i,label,rp.ready_row);
+        }
         draw_wrapped(16,19,rp.status);
         ui_skin_at(20,0); skin_printf("%.39s",rp.recovery_notice);
-        if(rp.consoles.count) {
-            ui_skin_at(22,0); skin_printf("Primary console:");
-            ui_skin_at(23,0); skin_printf("%.39s",rp.consoles.records[rp.consoles.selected].nickname);
-            ui_skin_at(24,0); skin_printf("%s %.15s",console_address_is_public(rp.consoles.records[rp.consoles.selected].address)?"Internet":"Home",rp.consoles.records[rp.consoles.selected].address);
-        }
-        ui_skin_at(26,0); skin_printf("Up/Down select  A open  Y Settings");
-        ui_skin_at(28,0); skin_printf("B: Back to Kasumi"); return true;
+        return true;
     }
     if(rp.phase==UI_STREAM && rp.zoom_controls.mode==ZOOM_DIRTY) {
         ui_skin_at(0,0); skin_printf("Unsaved HUD crop");
@@ -897,42 +911,55 @@ static bool draw_local_menu(void)
     return false;
 }
 
+static void draw_console_top(const char *status,unsigned stage)
+{
+    const PairRecord *record=rp.consoles.count && !rp.pairing_flow ?
+        &rp.consoles.records[rp.consoles.selected] : NULL;
+    const char *model=record ? (record->target==CHIAKI_TARGET_PS4_10 ? "PS4" : "PS5") : "PS4/5";
+    const char *name=record ? (record->nickname[0] ? record->nickname : model) :
+        (rp.pairing_flow ? "New console" : "Add a console");
+    const char *detail=record ? (console_address_is_public(record->address) ?
+        "Internet  /  Saved console" : "Home network  /  Saved console") :
+        (rp.pairing_flow ? "Keep Remote Play open" : "Consoles  >  Add console");
+    const uint16_t *image=ui_skin_top(model,name,status,detail,stage);
+#ifdef N3DS_GPU_BILINEAR
+    (void)video_pipeline_present_ui(rp.video,image);
+#else
+    uint16_t *top=(uint16_t *)gfxGetFramebuffer(GFX_TOP,GFX_LEFT,NULL,NULL);
+    for(unsigned y=0;y<240;y++) for(unsigned x=0;x<400;x++) top[x*240+239-y]=image[y*400+x];
+    rp.top_flush_pending=true;
+#endif
+}
+
 static void draw(void)
 {
-    static const char *const names[]={"Ready","Discovering","Connecting","Connected","Stopping safely","Disconnected","Saving settings"};
+    bool ready=rp.phase==UI_READY || rp.phase==UI_DONE;
+    bool joining=rp.phase==UI_DISCOVERY || rp.phase==UI_CONNECTING;
     bool skin_visible=rp.phase!=UI_STREAM || rp.local_menu!=MENU_NONE || rp.zoom_controls.mode==ZOOM_DIRTY;
     if(skin_visible) ui_skin_begin(
+        rp.local_menu==MENU_SETTINGS ? UI_SKIN_SETTINGS :
         rp.local_menu==MENU_HELP ? UI_SKIN_HELP :
         rp.local_menu==MENU_CONSOLES ? UI_SKIN_CONSOLES :
         rp.local_menu==MENU_HUD_HOLD ? UI_SKIN_DENSE :
-        rp.local_menu==MENU_NONE && (rp.phase==UI_READY || rp.phase==UI_DONE) ? UI_SKIN_READY : UI_SKIN_MENU,
-        rp.consoles.count ? rp.consoles.records[rp.consoles.selected].nickname : NULL);
-    if(draw_local_menu()) {
-        if(skin_visible) ui_skin_end((uint16_t *)gfxGetFramebuffer(GFX_BOTTOM,GFX_LEFT,NULL,NULL));
-        if(rp.phase==UI_READY || rp.phase==UI_DONE) {
-            const uint16_t *brand=ui_skin_brand();
-#ifdef N3DS_GPU_BILINEAR
-            (void)video_pipeline_present_ui(rp.video,brand);
-#else
-            uint16_t *top=(uint16_t *)gfxGetFramebuffer(GFX_TOP,GFX_LEFT,NULL,NULL);
-            for(unsigned y=0;y<240;y++) for(unsigned x=0;x<400;x++) top[x*240+239-y]=brand[y*400+x];
-            rp.top_flush_pending=true;
-#endif
-        }
-
-        return;
+        rp.local_menu==MENU_NONE && ready ? UI_SKIN_READY :
+        joining ? UI_SKIN_CONNECT : UI_SKIN_MENU,osGetWifiStrength(),
+        app_settings_resolution_label(&rp.app_settings),rp.app_settings.fps);
+    if(ready) {
+        draw_console_top(rp.phase==UI_DONE ? "Disconnected" :
+            rp.consoles.count ? "Ready to connect" : "First setup",0);
+    } else if(joining) {
+        RpState state=rp_state(rp.client);
+        const char *status=state==RP_WAKING ? "Waking console" :
+            state==RP_PAIRING ? "Pairing console" :
+            rp.phase==UI_CONNECTING ? "Connecting" : "Finding console";
+        /* Once a frame arrives the video pipeline owns the top screen. */
+        if(rp.phase==UI_DISCOVERY || !video_pipeline_stats(rp.video).presented)
+            draw_console_top(status,rp.phase==UI_CONNECTING || state==RP_PAIRING ? 2 : 1);
+        ui_skin_at(0,0); skin_printf("%s",status);
+        draw_wrapped(13,16,rp.status);
     }
-    ui_skin_at(0,0); skin_printf("3DSRP  %s  #%lu",(rp.phase==UI_DISCOVERY && rp_state(rp.client)==RP_WAKING) ? "Waking console" : names[rp.phase],(unsigned long)rp.attempt);
-    draw_wrapped(13,16,rp.status);
-    if(rp.phase==UI_STREAM) {
-        ui_skin_at(26,0); skin_printf("Shoulders: L/R=L2/R2  ZL/ZR=L1/R1");
-    }
-    ui_skin_at(28,0);
-    if(rp.phase==UI_READY || rp.phase==UI_DONE) skin_printf("A open  Y Settings  B for Kasumi");
-    else if(rp.phase==UI_STREAM) skin_printf("SELECT Magnifier  START Session");
-    else skin_printf("B cancel  START Kasumi");
+    if(!joining) draw_local_menu();
     if(skin_visible) ui_skin_end((uint16_t *)gfxGetFramebuffer(GFX_BOTTOM,GFX_LEFT,NULL,NULL));
-
 }
 
 static void draw_zoom_legend(void)
@@ -968,6 +995,9 @@ int playstation_run(void)
     mkdir("sdmc:/3ds",0777);
     mkdir(RP_ROOT,0777);
     StoreResult settings_loaded=app_settings_load(RP_SETTINGS_FILE,&rp.app_settings);
+    /* Import the standalone client once. Never write our extended format over its file. */
+    if(settings_loaded==STORE_MISSING)
+        settings_loaded=app_settings_load(RP_ROOT "settings.bin",&rp.app_settings);
     if(settings_loaded==STORE_INVALID)
         snprintf(rp.recovery_notice,sizeof(rp.recovery_notice),"Settings damaged; defaults restored.");
     else if(settings_loaded==STORE_IO)
@@ -1075,6 +1105,11 @@ int playstation_run(void)
         if(rp.phase!=UI_STOPPING && rp.phase!=UI_FLUSHING) {
             if(rp.local_menu!=MENU_NONE || rp.phase==UI_READY || rp.phase==UI_DONE)
                 update_local_menu(pressed,&snapshot);
+            else if(pressed==KEY_TOUCH && (rp.phase==UI_DISCOVERY || rp.phase==UI_CONNECTING)) {
+                touchPosition touch;
+                hidTouchRead(&touch);
+                if(ui_skin_cancel(touch.px,touch.py)) request_stop(false,2);
+            }
             else if(!connected && (pressed & KEY_START)) request_app_exit(1);
             else if(!connected && (pressed & KEY_B)) request_stop(false,2);
         } else if(pressed & KEY_START) request_app_exit(1);

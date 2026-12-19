@@ -30,17 +30,34 @@ local network. PS4 requires system software 8.0 or newer.
    another saved address in **Consoles**, press A, then B and **Connect**.
    If the console changes IP address, highlight its address and press Y.
 
+## Video settings
+
+Tap **Settings** or press **Y** on the ready screen. Tap **Resolution** or
+**Frame rate** to cycle the value, or use the D-pad and A. Press **B** to
+return. During a session, open **START → Settings**. Changes save
+automatically and apply on the next connection.
+
+![Remote Play settings](../docs/assets/remote-play-settings.png)
+
+The default is **360p at 30 FPS**. You can also request **540p** (960×540)
+and **60 FPS** independently. The menu shows the requested stream profile.
+The 3DS top screen stays at 400×240, and actual playback depends on the
+console, Wi-Fi and hardware decoder. If the picture stalls or the decoder
+rejects the stream, try 360p at 30 FPS. All modes use H.264 at 2 Mbps
+with Opus audio.
+
 ## Controls and data
 
-- The stream requests H.264 at 360p, 30 fps and 2 Mbps with Opus audio.
-  Actual performance depends on the network and hardware.
+- Tap **Connect** to start, or use Up/Down and A. Press B or tap
+  **Cancel** during discovery or connection to stop the attempt.
 - B/A/Y/X correspond to Cross/Circle/Square/Triangle. L/R send L2/R2.
   ZL/ZR send L1/R1. Use the touch screen for the PS button and touchpad.
 - SELECT opens the magnifier. START opens the session menu. Select
   **Back to Kasumi** and choose whether to leave the console awake or
   put it into rest mode. At the ready screen, B returns to the hub.
-- The module shares `consoles.bin` and `settings.bin` in
-  `sdmc:/3ds/n3ds-remoteplay/` with the standalone direct client. Changes
+- Kasumi shares `consoles.bin` in `sdmc:/3ds/n3ds-remoteplay/` with the
+  standalone direct client. It imports the previous `settings.bin` on first
+  use and saves its own preferences in `kasumi-settings.bin`. Changes
   to pairings affect both. Keep this directory private. It contains console
   credentials. Link codes and login passcodes are never saved to disk.
   The optional 3DSRP usage reporting module is omitted. Kasumi's own

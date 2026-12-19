@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Share saved consoles and settings with the direct 3DSRP client. */
+/* Share saved consoles with the direct 3DSRP client. */
 #ifndef RP_ROOT
 #define RP_ROOT    "sdmc:/3ds/n3ds-remoteplay/"
 #endif

@@ -36,8 +36,8 @@ void app_settings_defaults(AppSettings *settings)
 bool app_settings_valid(const AppSettings *settings)
 {
     if(!settings || !view_valid(&settings->reading_view) || !view_valid(&settings->hud_view) ||
-       settings->resolution!=APP_RESOLUTION_360P ||
-       settings->fps!=30 || settings->bitrate_kbps!=2000 || (settings->hud_hold_buttons & ~0xfffu) ||
+       (settings->resolution!=APP_RESOLUTION_360P && settings->resolution!=APP_RESOLUTION_540P) ||
+       (settings->fps!=30 && settings->fps!=60) || settings->bitrate_kbps!=2000 || (settings->hud_hold_buttons & ~0xfffu) ||
        (unsigned)settings->bottom_view>APP_BOTTOM_HOLD_HUD ||
        (settings->bottom_view==APP_BOTTOM_HOLD_HUD && !settings->hud_hold_buttons)) return false;
     return true;
@@ -58,13 +58,16 @@ const char *app_settings_bottom_view_label(const AppSettings *settings)
 }
 const char *app_settings_resolution_label(const AppSettings *settings)
 {
-    (void)settings;
-    return "360p (640x360)";
+    return settings->resolution==APP_RESOLUTION_540P ? "540p" : "360p";
 }
 bool app_settings_cycle(AppSettings *settings,unsigned row,int direction)
 {
     if(!app_settings_valid(settings) || (direction!=-1 && direction!=1)) return false;
     switch(row) {
+    case APP_SETTING_RESOLUTION:
+        settings->resolution=settings->resolution==APP_RESOLUTION_360P ? APP_RESOLUTION_540P : APP_RESOLUTION_360P;
+        break;
+    case APP_SETTING_FPS: settings->fps=settings->fps==30 ? 60 : 30; break;
     case APP_SETTING_TOUCH_GRID: settings->touch_grid=!settings->touch_grid; break;
     case APP_SETTING_BOTTOM_VIEW:
         settings->bottom_view=(AppBottomView)(((int)settings->bottom_view+direction+3)%3);
@@ -97,12 +100,14 @@ StoreResult app_settings_load(const char *path,AppSettings *settings)
     AppSettings candidate;
     app_settings_defaults(&candidate);
     bool migration_pending=false;
-    bool roll_version=size==40 && !memcmp(bytes,"N3DSOP13",8);
+    bool profile_version=size==40 && !memcmp(bytes,"N3DSOP14",8);
+    bool roll_version=profile_version || (size==40 && !memcmp(bytes,"N3DSOP13",8));
     bool motion_version=roll_version || (size==40 && !memcmp(bytes,"N3DSOP12",8));
     if(motion_version) {
-        if(bytes[8]!=(roll_version ? 13 : 12) || bytes[31] || bytes[32]>1 || bytes[33]>1 ||
-           (roll_version ? bytes[34]>1 : bytes[34]<1 || bytes[34]>10) || bytes[35] ||
+        if(bytes[8]!=(profile_version ? 14 : roll_version ? 13 : 12) || bytes[31] || bytes[32]>1 || bytes[33]>1 ||
+           (roll_version ? bytes[34]>1 : bytes[34]<1 || bytes[34]>10) || (!profile_version && bytes[35]) ||
            get32(bytes+36)!=checksum(bytes,36)) return STORE_INVALID;
+        if(profile_version) candidate.resolution=(AppResolution)bytes[35];
         candidate.sixaxis_invert_yaw=bytes[32]!=0;
         candidate.sixaxis_invert_pitch=bytes[33]!=0;
         candidate.sixaxis_invert_roll=roll_version && bytes[34]!=0;
@@ -178,7 +183,7 @@ StoreResult app_settings_load(const char *path,AppSettings *settings)
         candidate.resolution=APP_RESOLUTION_360P;
         candidate.bitrate_kbps=2000;
         candidate.fps=30;
-    } else {
+    } else if(!profile_version) {
         /* Same v9 layout; former valid FPS/rates migrate without losing prefs. */
         uint32_t rate=candidate.bitrate_kbps;
         if((candidate.fps!=30 && candidate.fps!=60) ||
@@ -192,7 +197,7 @@ StoreResult app_settings_load(const char *path,AppSettings *settings)
     if(bottom_version) candidate.bottom_view=saved_view;
     else if(candidate.bottom_view==APP_BOTTOM_BLANK && candidate.hud_hold_buttons)
         candidate.bottom_view=APP_BOTTOM_HOLD_HUD;
-    migration_pending=migration_pending || !roll_version;
+    migration_pending=migration_pending || !profile_version;
     /* Older versions permitted Hold with no buttons. That behaved as Blank;
      * keep its behavior without loading an unusable Hold configuration. */
     if(candidate.bottom_view==APP_BOTTOM_HOLD_HUD && !candidate.hud_hold_buttons) {
@@ -208,8 +213,8 @@ bool app_settings_save(const char *path,const AppSettings *settings)
 {
     if(!path || !app_settings_valid(settings)) return false;
     uint8_t bytes[40]={0};
-    memcpy(bytes,"N3DSOP13",8);
-    bytes[8]=13; bytes[9]=0;
+    memcpy(bytes,"N3DSOP14",8);
+    bytes[8]=14; bytes[9]=0;
     bytes[10]=settings->fps;
     bytes[11]=settings->onscreen_helpers ? 1 : 0;
     bytes[16]=settings->touch_grid ? 1 : 0;
@@ -224,6 +229,7 @@ bool app_settings_save(const char *path,const AppSettings *settings)
     bytes[32]=settings->sixaxis_invert_yaw;
     bytes[33]=settings->sixaxis_invert_pitch;
     bytes[34]=settings->sixaxis_invert_roll;
+    bytes[35]=(uint8_t)settings->resolution;
     uint32_t crc=checksum(bytes,36);
     for(unsigned i=0;i<4;i++) bytes[36+i]=(uint8_t)(crc>>(8*i));
     return store_atomic_write(path,bytes,sizeof(bytes));

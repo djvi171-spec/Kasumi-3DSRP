@@ -55,6 +55,25 @@ static void test_controls(void)
     assert(app_settings_load(RP_ROOT "settings.bin", &settings) == STORE_OK);
     assert(settings.bottom_view == APP_BOTTOM_HUD && settings.fps == 30);
 
+    /* Each preset must round-trip without resetting unrelated preferences. */
+    for(unsigned r=0;r<2;r++) {
+        for(unsigned f=0;f<2;f++) {
+            assert(app_settings_save(RP_ROOT "kasumi-settings.bin",&settings));
+            AppSettings loaded;
+            assert(app_settings_load(RP_ROOT "kasumi-settings.bin",&loaded)==STORE_OK);
+            assert(loaded.bottom_view==APP_BOTTOM_HUD && !loaded.migration_pending);
+            assert(loaded.resolution==(r ? APP_RESOLUTION_540P : APP_RESOLUTION_360P));
+            assert(loaded.fps==(f ? 60 : 30));
+            assert(app_settings_cycle(&settings,APP_SETTING_FPS,-1));
+        }
+        assert(app_settings_cycle(&settings,APP_SETTING_RESOLUTION,1));
+    }
+    settings.resolution=APP_RESOLUTION_480P;
+    assert(!app_settings_valid(&settings));
+    settings.resolution=APP_RESOLUTION_360P;
+    settings.fps=45;
+    assert(!app_settings_valid(&settings));
+
     Input3dsSnapshot input = {.held = RP_INPUT_START | RP_INPUT_SELECT | RP_INPUT_B};
     Input3dsTouchCapture touch = {0};
     ChiakiControllerState state;

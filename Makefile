@@ -24,8 +24,8 @@ APP_AUTHOR := p0mpurin
 # version field carries MAJOR.MINOR.MICRO. Run `make clean` after changing it.
 VERSION_MAJOR := 1
 VERSION_MINOR := 3
-VERSION_MICRO := 0
-VERSION_SUFFIX := +rp
+VERSION_MICRO := 1
+VERSION_SUFFIX := +rp2
 VERSION := $(VERSION_MAJOR).$(VERSION_MINOR).$(VERSION_MICRO)$(VERSION_SUFFIX)
 # makerom drops the minor number from the CIA's title version (1.1.0 came out
 # as 1.0.0 and the 3DS refused it as older), so cia_set_version.py writes it.

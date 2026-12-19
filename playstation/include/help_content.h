@@ -70,6 +70,7 @@ static const char *const help_pages[HELP_PAGE_COUNT][HELP_PAGE_LINES] = {
     },
     {
         "- Up/Down selects; Left/Right edits.",
+        "- Video changes apply next connection.",
         "- Touch grid shows/hides the overlay.",
         "- Hidden touch controls stay active.",
         "- Bottom view has three choices.",

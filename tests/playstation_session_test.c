@@ -18,7 +18,9 @@ static int connected_count;
 static uint16_t top[400*240],bottom[320*240];
 void hidCircleRead(circlePosition *c) {}
 void hidCstickRead(circlePosition *c) {}
-void hidTouchRead(touchPosition *t) {}
+static touchPosition tap;
+static AppSettings requested;
+void hidTouchRead(touchPosition *t) { *t=tap; }
 void swkbdInit(SwkbdState *s,int a,int b,int c) {}
 void swkbdSetHintText(SwkbdState *s,const char *hint) {}
 void swkbdSetInitialText(SwkbdState *s,const char *initial) {}
@@ -62,7 +64,7 @@ bool rp_request_stop(RpClient *c){assert(!stop_ticks);stop_ticks=3;return true;}
 bool rp_set_controller(RpClient *c,const ChiakiControllerState *s){return true;}
 void rp_set_media_join_callback(RpClient *c,RpMediaJoinCallback cb,void *v) {}
 bool rp_set_pair_target(RpClient *c,const char *ip,const char *name){return !strcmp(ip,"192.168.1.44");}
-bool rp_set_stream_settings(RpClient *c,const AppSettings *s){return true;}
+bool rp_set_stream_settings(RpClient *c,const AppSettings *s){requested=*s; return true;}
 void rp_set_video_callback(RpClient *c,RpVideoCallback cb,void *u) {}
 bool rp_start_attempt(RpClient *c) {
     assert(paired);
@@ -104,15 +106,23 @@ static void run(uint32_t *keys,size_t size,int expected){
     for(size_t i=0;i<sizeof(rp);i++)assert(!buf[i]);
 }
 int main(void){
+    assert(ui_skin_action(15,49)==-1 && ui_skin_action(160,60)==0);
+    assert(ui_skin_action(200,100)==1 && ui_skin_action(200,187)==4);
+    assert(ui_skin_setting(100,24)==0 && ui_skin_setting(140,43)==1);
+    assert(ui_skin_setting(100,204)==-1);
+    assert(ui_skin_cancel(160,200) && !ui_skin_cancel(160,179));
     uint32_t back[]={0,KEY_B,0,0};
     run(back,COUNT(back),PLAYSTATION_BACK);
     fail_video=true;run(back,COUNT(back),PLAYSTATION_ERROR);fail_video=false;
     uint32_t setup[]={0,KEY_A,0,KEY_A,0,0,0,0,KEY_START,0,KEY_UP,0,KEY_A,0,KEY_DOWN,0,KEY_A,0,0,0,0,0,0,0};
     run(setup,COUNT(setup),PLAYSTATION_BACK);
     assert(started==1&&connected_count>0&&swkbd==3);
-    uint32_t again[]={0,KEY_A,0,0,0,KEY_START,0,KEY_UP,0,KEY_A,0,KEY_UP,0,KEY_A,0,0,0,0,0,0,0,0};
+    assert(requested.resolution==APP_RESOLUTION_360P && requested.fps==30);
+    tap=(touchPosition){160,48};
+    uint32_t again[]={0,KEY_Y,0,KEY_RIGHT,0,KEY_TOUCH,0,KEY_B,0,KEY_A,0,0,0,KEY_START,0,KEY_UP,0,KEY_A,0,KEY_UP,0,KEY_A,0,0,0,0,0,0,0,0};
     run(again,COUNT(again),PLAYSTATION_BACK);
     assert(started==2 && swkbd==4);
+    assert(requested.resolution==APP_RESOLUTION_540P && requested.fps==60);
     uint32_t apt[]={0,KEY_A,0,0};
     run(apt,COUNT(apt),PLAYSTATION_EXIT);
     assert(started==3);

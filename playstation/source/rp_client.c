@@ -584,12 +584,13 @@ bool rp_connect(RpClient *c) {
     memcpy(info.regist_key,c->saved.regist_key,16); memcpy(info.morning,c->saved.key,16);
     memcpy(info.psn_account_id,c->saved.account,8);
     chiaki_connect_video_profile_preset(&info.video_profile,
-        CHIAKI_VIDEO_RESOLUTION_PRESET_360p,
-        CHIAKI_VIDEO_FPS_PRESET_30);
+        c->stream_settings.resolution==APP_RESOLUTION_540P ?
+            CHIAKI_VIDEO_RESOLUTION_PRESET_540p : CHIAKI_VIDEO_RESOLUTION_PRESET_360p,
+        c->stream_settings.fps==60 ? CHIAKI_VIDEO_FPS_PRESET_60 : CHIAKI_VIDEO_FPS_PRESET_30);
 #ifdef OLD3DS_BETA
     info.video_profile.bitrate=1000;
 #else
-    info.video_profile.bitrate=2000;
+    info.video_profile.bitrate=c->stream_settings.bitrate_kbps;
 #endif
     info.video_profile.codec=CHIAKI_CODEC_H264;
     RP_TRACE("remote.connect.profile","ps5=%d width=%u height=%u fps=%u bitrate_kbps=%u codec=%d",
