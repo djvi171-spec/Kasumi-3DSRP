@@ -82,6 +82,7 @@ bool audio_system_firmware_missing(void) { return g_firmware_missing; }
 
 void audio_system_exit(void)
 {
+    g_system_attempted = false;
     if (!g_system_ready) return;
     plat_audio_exit();
     g_system_ready = false;

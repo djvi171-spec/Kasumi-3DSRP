@@ -1,5 +1,7 @@
 #include "platform.h"
-#include "platform.h"
+#ifdef __3DS__
+#include "playstation.h"
+#endif
 
 #include <math.h>
 #include <poll.h>
@@ -269,7 +271,7 @@ static unsigned current_service(void) { return (unsigned)app_service(&g_app); }
 
 static void begin_login(void)
 {
-    static const char *const busy[SERVICE_COUNT] = {
+    static const char *const busy[LIBRARY_SERVICE_COUNT] = {
         "Requesting a sign-in code from NVIDIA...", "Requesting a sign-in code from Microsoft...",
         "Looking for your PC on this Wi-Fi..."
     };
@@ -293,7 +295,7 @@ static void steam_type_address(void)
 
 static void load_library(void)
 {
-    static const char *const busy[SERVICE_COUNT] = {
+    static const char *const busy[LIBRARY_SERVICE_COUNT] = {
         "Loading your GeForce NOW library...", "Loading your Xbox cloud games...", "Loading what your PC can stream..."
     };
     g_app.search_text[0] = '\0';
@@ -312,7 +314,7 @@ static void search_catalog(void)
 {
     char text[sizeof(g_app.search_text)];
     snprintf(text, sizeof(text), "%s", g_app.search_text);
-    static const char *const hint[SERVICE_COUNT] = {
+    static const char *const hint[LIBRARY_SERVICE_COUNT] = {
         "Search GeForce NOW games", "Search your Xbox cloud games", "Search the games played on your PC"
     };
     const PlatKeyboard keyboard = {
@@ -763,13 +765,13 @@ static void auto_update_check(void)
     start_update_check(true);
 }
 
-static const char *const SERVICE_NAMES[SERVICE_COUNT] = { "GeForce NOW", "Xbox Cloud Gaming", "Steam Link" };
+static const char *const SERVICE_NAMES[LIBRARY_SERVICE_COUNT] = { "GeForce NOW", "Xbox Cloud Gaming", "Steam Link" };
 
 /* Entering a service from the hub. Each service keeps its login and library on
  * the SD card, so switching only changes which one is shown. */
 static bool switch_service(unsigned service)
 {
-    if (service >= SERVICE_COUNT) return false;
+    if (service >= LIBRARY_SERVICE_COUNT) return false;
     if (service == current_service()) return true;
     if (gfn_session_active(&g_client) || g_transport.peer ||
         (net_worker_busy() && !background_job(net_worker_current_job()))) {
@@ -1528,6 +1530,9 @@ static void refresh_service_status(void)
 {
     char pc[64] = "";
     const bool paired = steam_link_saved_pc(pc, sizeof(pc));
+#ifdef __3DS__
+    snprintf(g_app.service_status[SERVICE_PLAYSTATION], sizeof(g_app.service_status[0]), "PS4 / PS5 on local Wi-Fi");
+#endif
     const bool ready[SERVICE_COUNT] = {
         current_service() == SERVICE_GFN ? gfn_has_session(&g_client) : gfn_login_saved(),
         current_service() == SERVICE_XBOX ? gfn_has_session(&g_client) : xcloud_login_saved(),
@@ -1586,12 +1591,39 @@ static void enter_service(int service)
     sfx_play(SFX_NOTICE);
 }
 
-static void enter_tick(void)
+/* True if a separate input loop ran, so the caller must discard this
+ * frame's keys, touch and timing before drawing the hub again. */
+static bool enter_tick(void)
 {
-    if (g_entering < 0 || screens_zoom_busy()) return;
+    if (g_entering < 0 || screens_zoom_busy()) return false;
     const int service = g_entering;
     g_entering = -1;
+#ifdef __3DS__
+    if (service == SERVICE_PLAYSTATION) {
+        /* A session recovery may have completed during the zoom. Never
+         * hand off the decoder or audio while another client needs it. */
+        if (derive_view() != VIEW_HUB || g_app.modal != MODAL_NONE || mvd_video_active() ||
+            g_deferred.set || (net_worker_busy() && !background_job(net_worker_current_job()))) {
+            screens_hub_zoom(service, false);
+            show_notice("Finish the current task before starting Remote Play");
+            return false;
+        }
+        if (!g_app.settings.hub_done) {
+            g_app.settings.hub_done = true;
+            save_settings();
+        }
+        const int result = playstation_open();
+        if (result == PLAYSTATION_EXIT) {
+            g_quit = true;
+        } else {
+            screens_hub_zoom(service, false);
+            if (result == PLAYSTATION_ERROR) show_notice("Could not start PlayStation Remote Play");
+        }
+        return true;
+    }
+#endif
     pick_service((unsigned)service);
+    return false;
 }
 
 /* B in a service: back out to the hub, the card shrinking into place. */
@@ -4304,7 +4336,13 @@ int main(int argc, char **argv)
         g_app.touch_y = touch.y;
 
         const AppView previous_view = g_app.view;
-        enter_tick();
+        if (enter_tick()) {
+            if (g_quit) break;
+            was_touching = false;
+            last_bottom_draw = 0;
+            loop_started = plat_time_ms();
+            continue;
+        }
         g_app.service_loading = net_worker_current_job() == NET_JOB_SWITCH_SERVICE;
         /* Covers stop downloading while a game starts or runs. When its
          * stream connects, they and the gallery's picture give their memory

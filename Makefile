@@ -17,7 +17,7 @@ SOURCES := source source/3ds
 INCLUDES := include
 
 APP_TITLE := Kasumi
-APP_DESCRIPTION := Cloud gaming for New 3DS
+APP_DESCRIPTION := Cloud gaming and PS4/PS5 Remote Play for New 3DS
 APP_AUTHOR := p0mpurin
 
 # Release version: GitHub releases are tagged v$(VERSION). The CIA's own
@@ -25,7 +25,7 @@ APP_AUTHOR := p0mpurin
 VERSION_MAJOR := 1
 VERSION_MINOR := 3
 VERSION_MICRO := 0
-VERSION_SUFFIX :=
+VERSION_SUFFIX := +rp
 VERSION := $(VERSION_MAJOR).$(VERSION_MINOR).$(VERSION_MICRO)$(VERSION_SUFFIX)
 # makerom drops the minor number from the CIA's title version (1.1.0 came out
 # as 1.0.0 and the 3DS refused it as older), so cia_set_version.py writes it.
@@ -42,6 +42,7 @@ MAKEROM ?= makerom
 BANNERTOOL ?= bannertool
 
 ARCH := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
+include $(TOPDIR)/playstation/build.mk
 CFLAGS := -g -Wall -Wextra -Werror -O2 -mword-relocations -ffunction-sections $(ARCH)
 CFLAGS += $(INCLUDE) -D__3DS__ -DAPP_VERSION=\"$(VERSION)\"
 ASFLAGS := -g $(ARCH)
@@ -53,7 +54,7 @@ TRANSPORT_LIBS := -L$(TOPDIR)/build-transport/dist -lpeer -lsrtp2 -lonow_mbedtls
 TRANSPORT_LIBS += -L$(TOPDIR)/build-aecm -laecm
 # Order matters: peer/srtp depend on both prefixed crypto and system ctr/socket libs.
 # Place transport before the system libs and wrap with --start-group to handle circular deps.
-LIBS := -Wl,--start-group $(TRANSPORT_LIBS) -lcurl -ljansson -lopus -lmbedtls -lmbedx509 -lmbedcrypto -lz -lcitro2d -lcitro3d -lctru -lm -Wl,--end-group
+LIBS := -Wl,--start-group $(TRANSPORT_LIBS) $(RP_LIBS) -lcurl -ljansson -lopus -lmbedtls -lmbedx509 -lmbedcrypto -lz -lcitro2d -lcitro3d -lctru -lm -Wl,--end-group
 export LIBS
 export TRANSPORT_LIBS
 
@@ -80,7 +81,7 @@ export SHORTCUT_OBJECT := $(CURDIR)/$(BUILD)/shortcut_template.o
 # GPU shaders: shaders/NAME.v.pica -> NAME.shbin (picasso) -> _binary_NAME_shbin_start/_end.
 SHADER_NAMES := $(basename $(basename $(notdir $(wildcard shaders/*.v.pica))))
 export SHADER_OBJECTS := $(foreach name,$(SHADER_NAMES),$(CURDIR)/$(BUILD)/$(name).shbin.o)
-export OFILES := $(OFILES_SOURCES) $(CACERT_OBJECT) $(GFX_OBJECTS) $(AUDIO_OBJECTS) $(SHORTCUT_OBJECT) $(SHADER_OBJECTS)
+export OFILES := $(OFILES_SOURCES) $(RP_OBJECTS) $(CACERT_OBJECT) $(GFX_OBJECTS) $(AUDIO_OBJECTS) $(SHORTCUT_OBJECT) $(SHADER_OBJECTS)
 export LD := $(CC)
 export INCLUDE := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) $(foreach dir,$(LIBDIRS),-I$(dir)/include) -I$(CURDIR)/$(BUILD) -I$(CURDIR)/vendor/libpeer/src -I$(CURDIR)/vendor/mbedtls/include -I$(CURDIR)/vendor/libsrtp/include -I$(CURDIR)/build-transport/include -I$(CURDIR)/build-transport/mbedtls/include
 export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
@@ -88,7 +89,7 @@ export _3DSXDEPS := $(OUTPUT).smdh
 export _3DSXFLAGS := --smdh=$(CURDIR)/$(TARGET).smdh
 
 .PHONY: all clean cia run-info
-all: $(BUILD) $(CACERT_OBJECT) $(GFX_OBJECTS) $(AUDIO_OBJECTS) $(SHORTCUT_OBJECT) $(SHADER_OBJECTS)
+all: $(RP_LIBS) $(BUILD) $(CACERT_OBJECT) $(GFX_OBJECTS) $(AUDIO_OBJECTS) $(SHORTCUT_OBJECT) $(SHADER_OBJECTS)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
 $(BUILD):
@@ -140,9 +141,19 @@ run-info:
 else
 
 $(OUTPUT).3dsx: $(OUTPUT).elf $(_3DSXDEPS)
-$(OUTPUT).elf: $(OFILES)
+$(OUTPUT).elf: $(OFILES) $(RP_LIBS)
 $(OFILES_SOURCES):
+
+rp_remote_play.o: $(RP)/remote_play.c $(RP)/build.mk
+$(filter-out rp_remote_play.o,$(RP_OBJECTS)): rp_%.o: $(RP)/source/%.c $(RP)/build.mk
+$(RP_OBJECTS):
+	@echo $(notdir $(filter %.c,$^))
+	$(SILENTCMD)$(CC) $(RP_CFLAGS) -MMD -MP -MF $(@:.o=.d) -c $(filter %.c,$^) -o $@
 
 -include $(DEPSDIR)/*.d
 
 endif
+
+$(RP_LIBS):
+	@echo "Missing Chiaki core. Run bash tools/build-chiaki.sh first." >&2
+	@exit 1

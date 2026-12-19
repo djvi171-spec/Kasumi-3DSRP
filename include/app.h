@@ -162,9 +162,16 @@ enum { SETTING_LAYOUT, SETTING_PAD_NAMES, SETTING_MAPPING, SETTING_TRIGGERS, SET
 /* Library tabs (L / R). */
 enum { LIBRARY_TAB_ALL, LIBRARY_TAB_FAVOURITES, LIBRARY_TAB_RECENT, LIBRARY_TAB_COUNT };
 
-/* The services, shown as tabs above the library (ZL / ZR) and as cards on
- * the hub. Each keeps its own login and library. */
-enum { SERVICE_GFN, SERVICE_XBOX, SERVICE_STEAM, SERVICE_COUNT };
+/* All services have a hub card. PlayStation uses its own pairing and
+ * streaming screens instead of the shared login and library. */
+enum {
+    SERVICE_GFN, SERVICE_XBOX, SERVICE_STEAM,
+#ifdef __3DS__
+    SERVICE_PLAYSTATION,
+#endif
+    SERVICE_COUNT,
+    LIBRARY_SERVICE_COUNT = SERVICE_STEAM + 1
+};
 
 /* Per-game options sheet rows. */
 enum { OPTION_BITRATE, OPTION_CAMERA_SPEED, OPTION_CAMERA_INVERT, OPTION_TOUCH_CAMERA, OPTION_GYRO,

@@ -16,7 +16,7 @@ typedef struct {
     const char *name, *about, *needs, *sign_in, *sign_in_jp;
 } ServiceInfo;
 extern const ServiceInfo SERVICE_INFO[SERVICE_COUNT];
-extern const char *const SERVICE_TABS[SERVICE_COUNT];
+extern const char *const SERVICE_TABS[LIBRARY_SERVICE_COUNT];
 /* Each service's mark on its seal, banner art and white emblem. */
 extern const char *const SERVICE_KANJI[SERVICE_COUNT];
 extern const UiImage SERVICE_ART[SERVICE_COUNT];

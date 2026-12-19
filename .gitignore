@@ -3,6 +3,7 @@ build/
 build-host/
 build-transport/
 build-aecm/
+build-chiaki/
 build-vita/
 build-transport-vita/
 build-aecm-vita/

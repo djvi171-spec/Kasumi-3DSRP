@@ -5,7 +5,7 @@ cmake -S transport -B build-transport -G 'Unix Makefiles' \
   -DCMAKE_TOOLCHAIN_FILE="$(pwd)/tools/transport-toolchain.cmake" \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 cmake --build build-transport -j4
-bin=/c/devkitPro/devkitARM/bin
+bin="${DEVKITPRO:?Set DEVKITPRO}/devkitARM/bin"
 mkdir -p build-transport/dist
 # Keep the DTLS-enabled library ABI separate from portlibs curl's mbedTLS ABI.
 # Rename definitions AND references, including libpeer's references. Do not

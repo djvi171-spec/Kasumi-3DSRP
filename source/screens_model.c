@@ -25,7 +25,7 @@
  * their values and descriptions, each service's name and colour, the
  * guide, the per-game options. Each console's screens.c lays it out. */
 
-const char *const SERVICE_TABS[SERVICE_COUNT] = { "GEFORCE NOW", "XBOX", "STEAM LINK" };
+const char *const SERVICE_TABS[LIBRARY_SERVICE_COUNT] = { "GEFORCE NOW", "XBOX", "STEAM LINK" };
 const ServiceInfo SERVICE_INFO[SERVICE_COUNT] = {
     { "GeForce NOW", "Your PC games from Steam, Epic and more, running on NVIDIA's servers.",
       "An NVIDIA account (free or paid).", "SIGN IN WITH NVIDIA", "サインイン" },
@@ -33,6 +33,10 @@ const ServiceInfo SERVICE_INFO[SERVICE_COUNT] = {
       "A Microsoft account; enable Remote Play on your Xbox.", "SIGN IN WITH MICROSOFT", "サインイン" },
     { "Steam Link", "Your own PC: play whatever Steam on it can run, over your Wi-Fi.",
       "A PC with Steam on, on the same Wi-Fi as the 3DS.", "PAIR WITH YOUR PC", "ペアリング" },
+#ifdef __3DS__
+    [SERVICE_PLAYSTATION] = { "PlayStation", "For Remote Play, pair in Consoles > Add console, then choose Connect.",
+      "A PS4 or PS5 with Remote Play enabled on the same network.", "ADD CONSOLE", "ペアリング" },
+#endif
 };
 
 /* ---- Settings model ------------------------------------------------------ */
@@ -915,15 +919,33 @@ u32 service_light(int service)
 {
     if (service == SERVICE_XBOX) return UI_RGBA(0x46, 0xD2, 0x5C, 0xFF);
     if (service == SERVICE_STEAM) return UI_RGBA(0x66, 0xC0, 0xF4, 0xFF);
+#ifdef __3DS__
+    if (service == SERVICE_PLAYSTATION) return UI_RGBA(0x89, 0x9F, 0xFF, 0xFF);
+#endif
     return UI_RGBA(0x92, 0xD4, 0x16, 0xFF);
 }
 
 /* Each service's mark on its seal. */
-const char *const SERVICE_KANJI[SERVICE_COUNT] = { "雲", "竹", "湯" };
+const char *const SERVICE_KANJI[SERVICE_COUNT] = {
+    "雲", "竹", "湯",
+#ifdef __3DS__
+    [SERVICE_PLAYSTATION] = "月",
+#endif
+};
 
 /* Each service's banner art and emblem (tools/gen_service_art.py). */
-const UiImage SERVICE_ART[SERVICE_COUNT] = { UI_IMAGE_SVC_GFN, UI_IMAGE_SVC_XBOX, UI_IMAGE_SVC_STEAM };
-const UiImage SERVICE_ICON[SERVICE_COUNT] = { UI_IMAGE_ICON_GFN, UI_IMAGE_ICON_XBOX, UI_IMAGE_ICON_STEAM };
+const UiImage SERVICE_ART[SERVICE_COUNT] = {
+    UI_IMAGE_SVC_GFN, UI_IMAGE_SVC_XBOX, UI_IMAGE_SVC_STEAM,
+#ifdef __3DS__
+    [SERVICE_PLAYSTATION] = UI_IMAGE_HERO,
+#endif
+};
+const UiImage SERVICE_ICON[SERVICE_COUNT] = {
+    UI_IMAGE_ICON_GFN, UI_IMAGE_ICON_XBOX, UI_IMAGE_ICON_STEAM,
+#ifdef __3DS__
+    [SERVICE_PLAYSTATION] = UI_IMAGE_SEC_CONTROLS,
+#endif
+};
 
 /* Steam Link's own entries have covers of their own. */
 UiImage special_cover(const GfnGame *game)
@@ -1142,9 +1164,14 @@ const char *update_phase_title(const UpdateInfo *info)
 
 const GuidePage GUIDE[GUIDE_PAGES] = {
     { "霞", "ようこそ", "WELCOME TO KASUMI",
+#ifdef __3DS__
+      "Play on your 3DS with GeForce NOW, Xbox, Steam Link or PlayStation Remote Play. First, a few quick choices.",
+      "PlayStation has its own controls and settings. Press START during Remote Play for its menu.", -1 },
+#else
       "GeForce NOW, Xbox Cloud Gaming and your own PC's Steam games, played on your 3DS. First, a few quick "
       "choices.",
       "Signing in never asks for a password here: you type a short code on your phone or PC.", -1 },
+#endif
     { "言", "言語", "LANGUAGE",
       "The language of Kasumi's menus. Left and right change it; game titles stay as they are.",
       "Later: Settings > System > Language", SETTING_LANGUAGE },

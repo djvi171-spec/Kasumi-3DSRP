@@ -199,13 +199,22 @@ bool plat_keyboard(const PlatKeyboard *keyboard, char *text, size_t size)
 void plat_notify_light(u32 color)
 {
     if (R_FAILED(mcuHwcInit())) return;
+    /* libctru moved the animation fields into a shared MCU type. */
+#if __has_include(<3ds/services/mcu_common.h>)
+    MCU_InfoLedPattern pattern;
+#else
     InfoLedPattern pattern;
+#endif
     memset(&pattern, 0, sizeof(pattern));
     if (color) {
         const u8 r = color & 0xFF, g = (color >> 8) & 0xFF, b = (color >> 16) & 0xFF;
+#if __has_include(<3ds/services/mcu_common.h>)
+        pattern.animation.ticksPerFrame = 2;
+        pattern.animation.frameTransitionDelay = 0x40;
+#else
         pattern.delay = 2;
         pattern.smoothing = 0x40;
-        pattern.loopDelay = 0;
+#endif
         for (int i = 0; i < 32; ++i) {
             const float level = 0.5f - 0.5f * cosf((float)i / 32.0f * 2.0f * (float)M_PI);
             pattern.redPattern[i] = (u8)(r * level);

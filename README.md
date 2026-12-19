@@ -1,3 +1,13 @@
+# Kasumi-3DSRP
+
+[Download this experimental build](https://github.com/djvi171-spec/Kasumi-3DSRP/releases/tag/v1.3.0-rp.1) · [Pair your console](playstation/README.md)
+
+The CIA replaces Kasumi. Live streaming is untested on hardware.
+
+> **Unofficial Kasumi + 3DSRP build for New 3DS.** See
+> [PlayStation setup and controls](playstation/README.md). Upstream release
+> links and the in-app updater install standard Kasumi without this integration.
+
 <p align="center">
   <img src="docs/assets/readme-header.png" alt="Kasumi" width="100%">
 </p>
@@ -28,13 +38,14 @@
 ---
 
 **Kasumi** (霞, "mist") turns the New 3DS, New 3DS XL and New 2DS XL into a
-little game hub with three ways to play:
+little game hub with four ways to play:
 
 - **GeForce NOW**: your Steam, Epic and other PC games, running on NVIDIA's
   servers. **Cloud gaming on the 3DS, no PC needed.**
 - **Xbox Cloud Gaming** *(beta)*: Game Pass games, and free ones like
   Fortnite, from Microsoft's servers.
 - **Steam Link**: the games on *your own* PC, streamed over your home Wi-Fi.
+- **PlayStation Remote Play** via 3DSRP for your own PS4 or PS5 on the local network.
 
 The games run elsewhere; the 3DS decodes the video in hardware, plays the
 audio and sends your buttons back. Kasumi is not affiliated with NVIDIA,
@@ -166,21 +177,10 @@ accounts work. The Vita build is new and still being tested: see below.
 
 ## Install
 
-<img src="docs/assets/install-qr.png" width="160" align="right" alt="QR code for Kasumi.cia">
-
-**Quickest:** open **FBI** on the 3DS, choose **Remote Install > Scan QR
-Code**, and scan the code on the right. FBI downloads and installs the
-latest Kasumi.cia directly.
-
-Or download `Kasumi.cia` from the
-[Releases](https://github.com/p0mpurin/Kasumi/releases) page and install it
-with FBI, or copy `Kasumi.3dsx` to `sdmc:/3ds/` and start it from the
-Homebrew Launcher.
-
-After that, Kasumi updates itself: **Settings > Updates** shows what's new
-and installs the latest release in place (it checks automatically, only in
-the menus). Your login, library and settings are kept. Every download is
-checked against the release's SHA256SUMS before anything is installed.
+Install the modified CIA from the SD card with FBI. This replaces any
+existing Kasumi installation. Alternatively, run the modified 3DSX from
+Homebrew Launcher. Read the [setup guide](playstation/README.md) for SD
+backup, pairing, controls and update information.
 
 **PS Vita (early release):** install `Kasumi.vpk` from the Releases page with
 VitaShell. It's still being tested: if something doesn't work, send a report
@@ -498,14 +498,18 @@ with your phone straight from the 3DS.
 Install devkitPro with the 3DS packages (plus CMake):
 
 ```sh
-pacman -S --needed 3ds-dev 3ds-curl 3ds-jansson 3ds-mbedtls 3ds-libopus 3ds-cmake
+pacman -S --needed 3ds-dev 3ds-curl 3ds-jansson 3ds-mbedtls 3ds-libopus 3ds-libjson-c 3ds-cmake
 ```
 
-From devkitPro MSYS in the repository root, build the WebRTC transport once,
-then the app:
+Use a Bash shell with DEVKITPRO, DEVKITARM and the devkitPro tools on
+PATH. Install Git, tar, Make, CMake, Ninja, protoc and Python 3 with
+protobuf (tested with protoc 29.4 and Python protobuf 5.29.5).
+From the repository root, build the libraries once and then the app.
 
 ```sh
 bash tools/build-transport.sh
+bash tools/build-aecm.sh
+bash tools/build-chiaki.sh
 make
 make cia MAKEROM=/path/to/makerom BANNERTOOL=/path/to/bannertool
 ```
@@ -568,6 +572,10 @@ Kasumi is an unofficial fan project and is not affiliated with or endorsed by
 any of these companies.
 
 ## License
+
+The New 3DS build combines GPLv3 Kasumi with the AGPLv3 3DSRP client.
+See [the additional terms](playstation/COPYING) and
+[third-party notices](THIRD_PARTY.md#playstation-remote-play-on-new-3ds).
 
 Kasumi is free software under the [GNU General Public License v3.0](LICENSE):
 you may use, study, share and modify it, and anything you distribute that is

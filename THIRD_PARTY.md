@@ -75,3 +75,18 @@ Xbox and Xbox Cloud Gaming are trademarks of Microsoft Corporation.
 GeForce NOW and NVIDIA are trademarks of NVIDIA Corporation. Nintendo 3DS is a
 trademark of Nintendo. Kasumi is not affiliated with or endorsed by NVIDIA,
 Microsoft, Valve or Nintendo.
+
+## PlayStation Remote Play on New 3DS
+
+The `playstation/` sources are adapted from [AuroraStudios84's 3DSRP](https://github.com/aurorastudios84/3dsrp/tree/a50a310b05dbf15a93d0610862c5a2815d9ed8c4/source/3ds/app).
+Changes for Kasumi include the embedded main loop, menus, masked code entry,
+GPU sharing and private MVD symbols. The 3DS build links the same revision's
+Chiaki-ng core, nanopb, Jerasure and GF-Complete. See [notices](playstation/NOTICE.md),
+[AGPLv3 and OpenSSL exception](playstation/COPYING), the
+[font licence](playstation/FONT-LICENSE.txt) and the individual dependency
+notices in the source tree. GPLv3 section 13 permits this combination.
+AGPLv3 section 13's network interaction requirements apply to the combination.
+Provide corresponding source when distributing builds.
+
+PlayStation, PS4 and PS5 are trademarks of Sony Interactive Entertainment.
+This unofficial build is independent of Sony.

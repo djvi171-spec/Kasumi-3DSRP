@@ -57,7 +57,11 @@ static const UiRect SIGNIN_SETTINGS = { 164, 160, 116, 42 };
 /* The hub, lower screen: the focused service, a tile for each, Settings
  * and Exit. */
 static const UiRect HOME_PANEL = { 16, 32, 288, 96 };
-static UiRect home_tile(int i) { return (UiRect){ 16.0f + (float)i * 98.0f, 134.0f, 92.0f, 54.0f }; }
+static UiRect home_tile(int i)
+{
+    const float gap = 4.0f, pitch = (HOME_PANEL.w + gap) / SERVICE_COUNT;
+    return (UiRect){ HOME_PANEL.x + (float)i * pitch, 134.0f, pitch - gap, 54.0f };
+}
 static const UiRect HUB_SETTINGS = { 16, 196, 140, 40 };
 static const UiRect HUB_EXIT = { 164, 196, 140, 40 };
 /* Inside a service, lower screen: back to the hub. */
@@ -526,10 +530,22 @@ static void draw_service_card(const App *app, int s, UiRect r, float alpha, floa
     }
     ui_rect(r.x, r.y, r.w, r.h, ui_with_alpha(UI_BG, (u8)(255.0f * alpha)));
     /* The scene drifts slowly inside the frame. */
-    const float pan = 0.08f;
+    /* Keep the crescent near the right edge of the PlayStation scene in view. */
+    const float pan = s == SERVICE_PLAYSTATION ? 0.035f : 0.08f;
     const float u = (0.5f + 0.5f * sinf(t * 0.13f + (float)s)) * pan;
     const float v = (0.5f + 0.5f * cosf(t * 0.11f + (float)s * 2.0f)) * pan;
     ui_image_part(SERVICE_ART[s], r.x, r.y, r.w, r.h, u, v, u + 1.0f - pan, v + 1.0f - pan, alpha);
+    if (s == SERVICE_PLAYSTATION) {
+        /* Reuse the moonlit hero landscape without allocating another texture. */
+        ui_gradient(r.x, r.y, r.w, r.h, UI_RGBA(20, 46, 120, (u8)(152 * alpha)),
+                    UI_RGBA(65, 104, 248, (u8)(40 * alpha)));
+        for (unsigned i = 0; i < 20; ++i) {
+            const float x = r.x + r.w * (0.17f + 0.70f * hash01(i, 1));
+            const float y = r.y + r.h * (0.04f + 0.36f * hash01(i, 2));
+            const float glow = 128.0f + 65.0f * sinf(t + (float)i);
+            ui_rect(floorf(x), floorf(y), 1, 1, ui_with_alpha(UI_TEXT, (u8)(alpha * glow)));
+        }
+    }
     if (focus < 0.99f) ui_rect(r.x, r.y, r.w, r.h, ui_with_alpha(UI_BG, (u8)(alpha * (1.0f - focus) * 120.0f)));
     const float k = r.w / 248.0f;
     if (detail > 0.01f) {
@@ -910,6 +926,7 @@ static void draw_hub_top(const App *app)
             r.x += (d < 0.0f ? -1.0f : 1.0f) * z * 260.0f;
             alpha *= 1.0f - z;
         }
+        if (r.x + r.w < -4.0f || r.x > UI_TOP_WIDTH + 4.0f) continue;
         if (alpha > 0.01f) draw_service_card(app, i, r, alpha, focus, detail < 0.0f ? 0.0f : detail);
         /* Coming back out: the card starts as dim as the service's backdrop
          * and brightens as it shrinks. */
@@ -1303,7 +1320,7 @@ static void draw_session_top(const App *app)
     const int stage = session_stage(app);
     const bool reconnecting = (app->reconnect_attempt > 0 && app->reconnect_attempt <= 3) || app->waiting_wifi;
     static const char *const kanji[] = { "待", "準", "接", "始" };
-    static const char *const stages[SERVICE_COUNT][4] = {
+    static const char *const stages[LIBRARY_SERVICE_COUNT][4] = {
         { "In the queue", "Preparing your rig", "Connecting", "Starting the stream" },
         { "Waiting for an Xbox", "Preparing the Xbox", "Connecting", "Starting the stream" },
         { "Waiting for the PC", "Starting on your PC", "Connecting to your PC", "Starting the stream" },
@@ -2690,7 +2707,7 @@ static void draw_hub_bottom(const App *app)
                      paused ? "Most Xbox games stream at a size the 3DS can't show yet. Back when they do."
                             : SERVICE_INFO[s].about);
         /* "A Enter" at 15 px, the size the font stays sharp at. */
-        const char *verb = paused ? NULL : ready ? "Enter" : "Set up";
+        const char *verb = paused ? NULL : (ready || s == SERVICE_PLAYSTATION) ? "Enter" : "Set up";
         if (verb) {
             const float verb_w = ui_text_width(verb, 15);
             const float vx = floorf(pr.x + pr.w - 12 - verb_w);
@@ -2711,7 +2728,7 @@ static void draw_hub_bottom(const App *app)
         if (on) ui_gradient(r.x + 1, r.y + 1, r.w - 2, r.h - 2, ui_with_alpha(li, 0x58), ui_with_alpha(li, 0x10));
         if (pressed(app, base)) ui_rect_r(r, ui_with_alpha(UI_TEXT, 0x24));
         ui_icon(SERVICE_ICON[i], r.x + r.w / 2, r.y + 19, 22, on ? UI_TEXT : UI_TEXT_FAINT);
-        static const char *const short_names[SERVICE_COUNT] = { "GeForce NOW", "Xbox", "Steam Link" };
+        static const char *const short_names[SERVICE_COUNT] = { "GeForce", "Xbox", "Steam Link", "PS4 / PS5" };
         ui_text_fit(r.x + r.w / 2, r.y + 33, 11, on ? UI_TEXT : UI_TEXT_DIM, UI_ALIGN_CENTER, r.w - 6,
                     short_names[i]);
         if (app->service_ready[i]) ui_circle(r.x + r.w - 8, r.y + 8, 2.5f, li);
